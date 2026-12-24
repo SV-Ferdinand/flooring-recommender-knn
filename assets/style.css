@@ -1,0 +1,16 @@
+@import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&family=Source+Sans+3:wght@400;600&display=swap');
+html, body, p, label, button, input { font-family: 'Source Sans 3', sans-serif !important; }
+h1, h2, h3, .brand { font-family: 'Bricolage Grotesque', sans-serif !important; letter-spacing: -0.02em; }
+.block-container { max-width: 1160px; padding-top: 3rem; }
+h1 { font-size: clamp(2rem, 5vw, 3.6rem) !important; line-height: 1.05 !important; }
+h2 { margin-top: 2.5rem; }
+.brand { font-size: 1.3rem; font-weight: 800; }
+.stButton button { min-height: 44px; border-radius: 4px; }
+[data-testid="stImage"] img { border-radius: 2px; aspect-ratio: 4/3; object-fit: cover; transition: filter .2s; }
+[data-testid="stImage"] img:hover { filter: brightness(1.08); }
+.st-key-page [role="radiogroup"] { flex-wrap: wrap; gap: 1.5rem; border-bottom: 1px solid #cfc6b6; width: 100%; }
+.st-key-page label { margin: 0; padding: .6rem 0; border-bottom: 3px solid transparent; }
+.st-key-page label:has(input:checked) { border-color: #2F4B3C; }
+.st-key-page label > div:first-child { display: none; }
+@media (max-width: 640px) { .block-container { padding: 3rem 1rem; } .st-key-page [role="radiogroup"] { gap: 1rem; } }
+[data-testid="stImage"], [data-testid="stImage"] img { width: 100% !important; max-width: 100% !important; }

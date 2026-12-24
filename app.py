@@ -7,7 +7,7 @@ import streamlit as st
 from src.recommender import ROOM_RULES, fit_scaler, load_catalog, recommend
 
 ASSETS_DIR = Path(__file__).resolve().parent / "assets" / "images"
-COLORS = ["#A4553A", "#5A3E2B", "#7C8A6E"]
+COLORS = ["#2F4B3C", "#A4553A", "#B08D57"]
 
 # Arti skor. Cek SR dan TR dengan definisi di dataset.
 SCORES = {
@@ -26,43 +26,8 @@ M_LEVELS = [
     (1, "Perlu perhatian", "Butuh perawatan berkala agar tetap bagus."),
 ]
 
-st.set_page_config(page_title="Sistem Rekomendasi Material Lantai", page_icon="🏗️", layout="wide")
-
-st.markdown(
-    """
-    <style>
-    @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;800&display=swap');
-    html, body, h1, h2, h3, p, label, button, input { font-family: 'Plus Jakarta Sans', sans-serif !important; }
-    .block-container { max-width: 1100px; padding-top: 3rem; }
-    h1 { font-size: 2rem !important; font-weight: 800 !important; letter-spacing: -0.02em; }
-    .price { font-size: 2.4rem; font-weight: 800; color: #A4553A; line-height: 1.2; }
-    html { scroll-behavior: smooth; }
-    .hero { background: #A4553A; color: #F1EFEB; padding: 2.5rem 2rem; border-radius: 16px; }
-    .hero h1 { color: #F1EFEB; }
-    .nav { display: flex; flex-wrap: wrap; gap: 1.5rem; margin: 1rem 0 2rem; }
-    .nav a { color: #3A3D40 !important; font-weight: 600; text-decoration: none; }
-    .nav a:hover { text-decoration: underline; }
-    .hero { background: linear-gradient(135deg, #5A3E2B, #A4553A) !important; }
-    div[data-testid="stVerticalBlockBorderWrapper"] { transition: transform .2s, box-shadow .2s; }
-    div[data-testid="stVerticalBlockBorderWrapper"]:hover { box-shadow: 0 6px 18px rgba(90,62,43,.14); }
-    .stButton button { min-height: 44px; border-radius: 10px; }
-    .st-key-page [role="radiogroup"] { gap: .5rem; flex-wrap: wrap; }
-    .st-key-page label { border: 1px solid #A4553A; border-radius: 999px; padding: .5rem 1rem; margin: 0; }
-    .st-key-page label:has(input:checked) { background: #A4553A; }
-    .st-key-page label:has(input:checked) p { color: #FFF8EF; }
-    .st-key-page label > div:first-child { display: none; }
-    @media (max-width: 640px) {
-      .block-container { padding: 3rem 1rem 2rem; }
-      .hero { padding: 1.25rem; }
-      h1 { font-size: 1.4rem !important; }
-      div[data-testid="stImage"] img { width: 100%; }
-    }
-    .hero { margin-bottom: 1.5rem; }
-    .st-key-page label div:has(> div:empty):not(:has(p)) { display: none; }
-    </style>
-    """,
-    unsafe_allow_html=True,
-)
+st.set_page_config(page_title="Lantai per meter: rekomendasi material", page_icon="🧱", layout="wide")
+st.markdown(f"<style>{(ASSETS_DIR.parent / 'style.css').read_text()}</style>", unsafe_allow_html=True)
 
 
 @st.cache_data
@@ -123,8 +88,9 @@ functions = list(ROOM_RULES.keys())
 state = st.session_state
 state.setdefault("rooms", [{"id": 1, "func": functions[min(1, len(functions) - 1)], "area": 16.0, "pick": None}])
 for key, default in {
-    "next_id": 2, "active": 1, "page": "Rencana", "budget": 450_000, "min_d": 8,
+    "next_id": 2, "active": 1, "page": "Beranda", "budget": 450_000, "min_d": 8,
     "tolerance": 10, "weight": 3.0, "priority": "Paling pas budget", "search": "",
+    "compare": [], "catalog_query": "", "cat": "Semua", "sort": "Nama",
 }.items():
     state.setdefault(key, default)
     state[key] = state[key]  # keep filter values when switching pages
@@ -149,15 +115,15 @@ def plan_page():
             else:
                 st.caption("Belum ada material")
             st.button("Ganti material" if pick else "+ Pilih material", key=f"pick{rid}",
-                      type="secondary" if pick else "primary", use_container_width=True,
-                      on_click=go_to, args=("Pilih material", rid))
+                      type="secondary" if pick else "primary",
+                      on_click=go_to, args=("Rekomendasi", rid))
             st.button("Hapus ruangan", key=f"del{rid}", type="tertiary", on_click=remove_room, args=(rid,))
 
     st.divider()
     a, b, c = st.columns([2, 1, 1], vertical_alignment="bottom")
     a.selectbox("Tambah ruangan", functions, key="new_func")
     b.number_input("Luas (m²)", 1.0, 500.0, 9.0, 1.0, key="new_area")
-    c.button("+ Tambah", on_click=add_room, use_container_width=True)
+    c.button("+ Tambah", on_click=add_room)
 
 
 def picker_page():
@@ -177,7 +143,7 @@ def picker_page():
         st.slider("Budget per m² (Rp)", 100_000, 2_000_000, step=25_000, key="budget")
         st.slider("Durabilitas minimal", 1, 10, key="min_d")
         st.radio("Urutkan", ["Paling pas budget", "Paling hemat"], key="priority")
-        with st.expander("Lanjutan"):
+        with st.expander("Pengaturan lanjutan"):
             st.slider("Toleransi (%)", 0, 20, step=5, key="tolerance")
             st.slider("Bobot harga vs perawatan", 1.0, 5.0, step=0.5, key="weight")
 
@@ -196,67 +162,166 @@ def picker_page():
         query = st.text_input("Cari", placeholder="Cari nama material", key="search")
         shown = recs[recs["Nama_Material"].str.contains(query, case=False, regex=False)]
         st.caption(f"{len(shown)} material cocok, diurutkan dari yang paling sesuai (KNN).")
-        compare = []
-        for _, row in shown.iterrows():
+        for i, row in shown.iterrows():
             name = row["Nama_Material"]
             with st.container(border=True):
-                pic, info, price = st.columns([1, 3, 2], vertical_alignment="center")
-                image = find_local_image(name)
-                if image:
-                    pic.image(str(image))
-                info.markdown(f"**{name}**")
-                info.caption(f"Perawatan {row['M']:g}/10 · Durabilitas {row['D']:g}/10 · Tahan air {row['WR']:g}/10")
-                if info.checkbox("Bandingkan", key=f"cmp_{name}"):
-                    compare.append(row)
-                price.markdown(f"**{rupiah(row['Total_Biaya_m2'])}** /m²")
-                price.caption(f"Total {rupiah(row['Total_Ruangan'])}")
-                price.button("Tambah", key=f"add_{name}", type="primary", use_container_width=True, on_click=choose,
-                             args=(room, {"name": name, "price": float(row["Total_Biaya_m2"])}))
-                with st.expander("Detail"):
+                pic, info = st.columns([2, 3] if i == 0 else [1, 4], vertical_alignment="center")
+                texture(pic, name)
+                info.markdown(f"### {name}" if i == 0 else f"**{name}**")
+                gap = state.budget - row["Total_Biaya_m2"]
+                fit = f"{rupiah(gap)} di bawah budget" if gap >= 0 else f"{rupiah(-gap)} di atas budget (dalam toleransi)"
+                info.markdown(f"Peringkat {i + 1} · **{rupiah(row['Total_Biaya_m2'])}** /m² · {fit}")
+                info.caption(f"{room['area']:g} m²: {rupiah(row['Total_Ruangan'])} · Jarak Euclidean {row['Jarak_Euclidean']:.3f}")
+                x, y = info.columns(2)
+                x.button("Tambah ke rencana", key=f"add_{name}", type="primary" if i == 0 else "secondary",
+                         on_click=choose, args=(room, {"name": name, "price": float(row["Total_Biaya_m2"])}))
+                y.button("Bandingkan", key=f"c_{name}", on_click=add_compare, args=(name,))
+                with st.expander("Rincian"):
                     st.write(row["Deskripsi"])
+                    st.write(cost_line(row))
                     good, bad = st.columns(2)
                     good.markdown("**Kelebihan**\n" + "".join(f"\n- {p}" for p in row["Pros"]))
                     bad.markdown("**Kekurangan**\n" + "".join(f"\n- {c}" for c in row["Cons"]))
-
-        if len(compare) >= 2:
-            st.subheader("Perbandingan")
-            metrics = ["WR", "M", "D", "SR", "TR"]
-            fig = go.Figure()
-            for row in compare[:3]:
-                fig.add_trace(go.Scatterpolar(
-                    r=[row[m] for m in metrics + metrics[:1]],
-                    theta=[SCORES[m][0].split(" (")[0] for m in metrics + metrics[:1]],
-                    name=row["Nama_Material"],
-                ))
-            fig.update_layout(polar=dict(radialaxis=dict(range=[0, 10])), colorway=COLORS)
-            st.plotly_chart(fig, use_container_width=True)
 
         with st.expander("Peta KNN"):
             fig = px.scatter(df, x="Total_Biaya_m2", y="M", hover_name="Nama_Material",
                              color_discrete_sequence=["#A4553A"],
                              labels={"Total_Biaya_m2": "Biaya per m²", "M": "Perawatan"})
             fig.add_vline(x=meta["target_harga"], line_dash="dash", annotation_text="Target")
-            st.plotly_chart(fig, use_container_width=True)
+            st.plotly_chart(fig)
+
+
+def show_guide():
+    st.header("Panduan skor")
+    st.write("Skor 1–10, makin tinggi makin baik.")
+    st.markdown("\n".join(f"- **{code}**, {name}: {desc}" for code, (name, desc) in SCORES.items()))
+    st.markdown("**Tingkat kemudahan perawatan (M)**")
+    st.table({
+        "Skor": ["9–10", "7–8", "5–6", "1–4"],
+        "Tingkat": [lv[1] for lv in M_LEVELS],
+        "Artinya": [lv[2] for lv in M_LEVELS],
+    })
+
+
+def texture(slot, name):
+    image = find_local_image(name)
+    if image:
+        slot.image(str(image))
+
+
+def cost_line(row):
+    return (f"Material {rupiah(row['Harga_Material'])} + jasa {rupiah(row['Biaya_Jasa'])} "
+            f"+ perekat {rupiah(row['Biaya_Perekat'])} per m²")
+
+
+def add_compare(name):
+    picked = state.compare
+    if name in picked:
+        st.toast(f"{name} sudah ada di perbandingan")
+    elif len(picked) >= 3:
+        st.toast("Maksimal 3 material. Hapus satu di halaman Bandingkan.")
+    else:
+        state.compare = picked + [name]
+        st.toast(f"{name} siap dibandingkan ({len(state.compare)}/3)")
+
+
+def grid(data, key, cols=3):
+    for start in range(0, len(data), cols):
+        for col, (_, row) in zip(st.columns(cols, gap="medium"), data.iloc[start:start + cols].iterrows()):
+            name = row["Nama_Material"]
+            texture(col, name)
+            col.markdown(f"**{name}**  \n{row['Kategori']}  \n{rupiah(row['Total_Biaya_m2'])} /m² terpasang")
+            with col.expander("Lihat detail"):
+                st.write(row["Deskripsi"])
+                st.write(cost_line(row))
+                st.write(f"Rentang harga referensi: {row['Range_Harga_Ref']}")
+                st.write(" · ".join(f"{c} {row[c]:g}" for c in SCORES))
+                st.write(row["Indoor_Outdoor"])
+            col.button("Bandingkan", key=f"{key}_{name}", on_click=add_compare, args=(name,))
+
+
+def home_page():
+    text, visual = st.columns([1, 1], gap="large", vertical_alignment="center")
+    text.markdown("<h1>Temukan lantai yang pas untuk ruanganmu.</h1>", unsafe_allow_html=True)
+    text.write("Jelajahi material, lihat biaya terpasangnya, dan dapatkan rekomendasi sesuai budget.")
+    x, y = text.columns(2)
+    x.button("Jelajahi material", type="primary", on_click=go_to, args=("Jelajahi",))
+    y.button("Cari rekomendasi", on_click=go_to, args=("Rekomendasi",))
+    texture(visual, "Parquet")
+    visual.caption("Tekstur representatif: parket")
+    st.header("Cara kerjanya")
+    steps = [("1. Jelajahi", "Lihat material beserta harga dan skornya."),
+             ("2. Dapatkan rekomendasi", "Isi ruangan, budget, dan durabilitas. KNN mengurutkan pilihan."),
+             ("3. Bandingkan", "Sandingkan hingga tiga material.")]
+    for col, (title, body) in zip(st.columns(3), steps):
+        col.subheader(title)
+        col.write(body)
+    st.header("Pilihan dari katalog")
+    grid(df[df["Nama_Material"].isin(["Porcelain Tile", "SPC Flooring", "Granite"])], "home")
+    st.header("Mulai dari budgetmu")
+    st.write("Rekomendasi disaring menurut kebutuhan ruangan, lalu diurutkan dari budget dan kemudahan perawatan.")
+    st.button("Mulai rekomendasi", type="primary", on_click=go_to, args=("Rekomendasi",))
 
 
 def catalog_page():
-    query = st.text_input("Cari material", placeholder="Ketik nama material")
+    st.header("Jelajahi material")
+    a, b, c = st.columns([2, 1, 1])
+    query = a.text_input("Cari material", key="catalog_query")
+    cat = b.selectbox("Kategori", ["Semua"] + sorted(df["Kategori"].unique()), key="cat")
+    order = c.selectbox("Urutkan", ["Nama", "Harga terendah", "Harga tertinggi", "Paling awet"], key="sort")
     data = df[df["Nama_Material"].str.contains(query, case=False, regex=False)]
-    st.dataframe(
-        data[["Nama_Material", "Kategori", "Status_Ekonomi", "Range_Harga_Ref",
-              "Total_Biaya_m2", "WR", "M", "D", "SR", "TR", "Indoor_Outdoor"]],
-        use_container_width=True, hide_index=True,
-    )
+    if cat != "Semua":
+        data = data[data["Kategori"] == cat]
+    col, asc = {"Nama": ("Nama_Material", True), "Harga terendah": ("Total_Biaya_m2", True),
+                "Harga tertinggi": ("Total_Biaya_m2", False), "Paling awet": ("D", False)}[order]
+    st.caption(f"{len(data)} material. Gambar adalah tekstur representatif, bukan foto produk.")
+    if data.empty:
+        st.info("Tidak ada yang cocok. Ubah kata kunci atau kategori.")
+    grid(data.sort_values(col, ascending=asc), "cat")
 
 
-st.markdown(
-    "<div class='hero'><h1>Sistem Rekomendasi Material Lantai Berbasis Budget</h1>"
-    "<p>Tambah ruangan, pilih material, lihat total biayanya.</p></div>",
-    unsafe_allow_html=True,
-)
-st.radio("Menu", ["Rencana", "Pilih material", "Katalog", "Panduan skor"],
-         key="page", horizontal=True, label_visibility="collapsed")
-st.divider()
-{"Rencana": plan_page, "Pilih material": picker_page,
- "Katalog": catalog_page, "Panduan skor": show_guide}[state.page]()
+def compare_page():
+    st.header("Bandingkan material")
+    names = st.multiselect("Pilih 2–3 material", sorted(df["Nama_Material"]), key="compare", max_selections=3)
+    if len(names) < 2:
+        st.info("Pilih minimal dua material untuk melihat perbedaannya.")
+        return
+    rows = df.set_index("Nama_Material").loc[names]
+    for col, (name, row) in zip(st.columns(len(names)), rows.iterrows()):
+        texture(col, name)
+        col.subheader(name)
+        low = " (termurah)" if row["Total_Biaya_m2"] == rows["Total_Biaya_m2"].min() else ""
+        col.markdown(f"**{rupiah(row['Total_Biaya_m2'])}** /m²{low}")
+        col.caption(cost_line(row))
+        for code, (label, _) in SCORES.items():
+            best = row[code] == rows[code].max() and rows[code].nunique() > 1
+            col.markdown(f"{label.split(' (')[0]}: " + (f"**{row[code]:g} ▲**" if best else f"{row[code]:g}"))
+        col.write(row["Indoor_Outdoor"])
+        col.caption(row["Deskripsi"])
+    st.caption("▲ skor tertinggi di antara pilihanmu.")
+    codes = list(SCORES) + list(SCORES)[:1]
+    fig = go.Figure([go.Scatterpolar(r=[row[m] for m in codes], theta=[SCORES[m][0].split(" (")[0] for m in codes], name=name)
+                     for name, row in rows.iterrows()])
+    fig.update_layout(polar=dict(radialaxis=dict(range=[0, 10])), colorway=COLORS)
+    st.plotly_chart(fig)
+
+
+def about_page():
+    st.header("Tentang sistem")
+    st.write("Memilih lantai berarti menimbang harga, kondisi ruangan, dan perawatan sekaligus. "
+             "Proyek ini adalah sistem pendukung keputusan untuk membantu pertimbangan itu.")
+    st.subheader("Cara rekomendasi dihitung")
+    st.markdown(f"""1. Material disaring menurut aturan ruangan, durabilitas minimum, dan budget ditambah toleransi.
+2. Total biaya per m² dan skor perawatan (M) distandardisasi dengan StandardScaler pada {len(df)} material.
+3. K-Nearest Neighbors (jarak Euclidean, berbobot) mengurutkan kandidat terdekat ke target harga dan M = 10.
+
+KNN di sini mencari kemiripan, bukan klasifikasi, sehingga tidak ada angka akurasi atau tingkat keyakinan.""")
+    show_guide()
+
+
+st.markdown("<div class='brand'>Lantai per meter</div>", unsafe_allow_html=True)
+PAGES = {"Beranda": home_page, "Jelajahi": catalog_page, "Rekomendasi": picker_page,
+         "Bandingkan": compare_page, "Rencana": plan_page, "Tentang": about_page}
+st.radio("Menu", list(PAGES), key="page", horizontal=True, label_visibility="collapsed")
+PAGES[state.page]()
 st.caption("Harga memakai nilai tengah rentang referensi. Skor 1–10 adalah kurasi internal tim.")
