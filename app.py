@@ -171,7 +171,7 @@ def picker_page():
     filters, results = st.columns([1, 3], gap="large")
 
     with filters:
-        st.selectbox("Untuk ruangan", ids, format_func=labels.get, key="active")
+        st.selectbox("Untuk ruangan",ids,format_func=lambda k: labels.get(k, str(k)),key="active",)
         room = next(r for r in state.rooms if r["id"] == state.active)
         st.caption(f"Aturan: {ROOM_RULES[room['func']]}")
         st.slider("Budget per m² (Rp)", 100_000, 2_000_000, step=25_000, key="budget")
