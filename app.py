@@ -4,6 +4,7 @@ import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
 
+from src.formatting import rupiah
 from src.recommender import ROOM_RULES, fit_scaler, load_catalog, recommend
 
 ASSETS_DIR = Path(__file__).resolve().parent / "assets" / "images"
@@ -36,10 +37,6 @@ def get_data():
     return df, fit_scaler(df)
 
 
-def rupiah(value) -> str:
-    return f"Rp{int(value):,}".replace(",", ".")
-
-
 def find_local_image(name: str) -> Path | None:
     slug = name.lower().replace("(", "").replace(")", "").replace("/", "_").replace(" ", "_")
     for ext in [".jpg", ".jpeg", ".png", ".webp"]:
@@ -47,18 +44,6 @@ def find_local_image(name: str) -> Path | None:
         if path.exists():
             return path
     return None
-
-
-def show_guide():
-    st.header("Panduan skor")
-    st.write("Skor 1–10, makin tinggi makin baik.")
-    st.markdown("\n".join(f"- **{code}**, {name}: {desc}" for code, (name, desc) in SCORES.items()))
-    st.markdown("**Tingkat kemudahan perawatan (M)**")
-    st.table({
-        "Skor": ["9–10", "7–8", "5–6", "1–4"],
-        "Tingkat": [lv[1] for lv in M_LEVELS],
-        "Artinya": [lv[2] for lv in M_LEVELS],
-    })
 
 
 def go_to(page, room_id=None):

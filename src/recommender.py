@@ -4,17 +4,50 @@ import pandas as pd
 from sklearn.neighbors import NearestNeighbors
 from sklearn.preprocessing import StandardScaler
 
+from src.formatting import rupiah
+
 DATA_PATH = Path(__file__).resolve().parent.parent / "data" / "materials.csv"
 KNN_FEATURES = ["Total_Biaya_m2", "M"]
 
-ROOM_RULES = {
-    "Kamar Mandi": "WR >= 8 and SR >= 8",
-    "Dapur": "WR >= 7",
-    "Garasi": "TR >= 8 and D >= 8",
-    "Teras": "WR >= 7 and SR >= 7 and Outdoor_OK == 1",
-    "Kamar Utama": "Hanya syarat durabilitas minimum",
-    "Ruang Tamu": "Hanya syarat durabilitas minimum",
+# Physical requirements per room: minimum value for each dataset column.
+# User preferences (budget, minimum durability) are not room rules.
+ROOM_REQUIREMENTS = {
+    "Kamar Mandi": {"WR": 8, "SR": 8},
+    "Dapur": {"WR": 7},
+    "Garasi": {"TR": 8, "D": 8},
+    "Teras": {"WR": 7, "SR": 7, "Outdoor_OK": 1},
+    "Kamar Utama": {},
+    "Ruang Tamu": {},
 }
+
+
+def _rule_text(requirements: dict[str, int]) -> str:
+    if not requirements:
+        return "Hanya syarat durabilitas minimum"
+    return " and ".join(
+        f"{column} == {value}" if column == "Outdoor_OK" else f"{column} >= {value}"
+        for column, value in requirements.items()
+    )
+
+
+ROOM_RULES = {room: _rule_text(req) for room, req in ROOM_REQUIREMENTS.items()}
+
+
+def check_room(material, room: str) -> list[str]:
+    """Return why a material breaks a room's rules; an empty list means suitable.
+
+    `material` is a catalogue row (Series or dict). Budget and the user's minimum
+    durability are deliberately not checked here. Unknown rooms raise KeyError.
+    """
+    reasons = []
+    for column, minimum in ROOM_REQUIREMENTS[room].items():
+        if material[column] >= minimum:
+            continue
+        if column == "Outdoor_OK":
+            reasons.append("Tidak untuk area outdoor")
+        else:
+            reasons.append(f"{column} {material[column]:g}, perlu ≥ {minimum}")
+    return reasons
 
 
 def load_catalog(path: Path = DATA_PATH) -> pd.DataFrame:
@@ -40,18 +73,8 @@ def apply_hard_filter(
 ) -> pd.DataFrame:
     filtered = df.copy()
 
-    if ruangan == "Kamar Mandi":
-        filtered = filtered[(filtered["WR"] >= 8) & (filtered["SR"] >= 8)]
-    elif ruangan == "Dapur":
-        filtered = filtered[filtered["WR"] >= 7]
-    elif ruangan == "Garasi":
-        filtered = filtered[(filtered["TR"] >= 8) & (filtered["D"] >= 8)]
-    elif ruangan == "Teras":
-        filtered = filtered[
-            (filtered["WR"] >= 7)
-            & (filtered["SR"] >= 7)
-            & (filtered["Outdoor_OK"] == 1)
-        ]
+    for column, minimum in ROOM_REQUIREMENTS.get(ruangan, {}).items():
+        filtered = filtered[filtered[column] >= minimum]
 
     filtered = filtered[filtered["D"] >= min_durabilitas]
     batas_atas = budget_m2 * (1 + toleransi_persen)
@@ -66,11 +89,11 @@ def build_pros_cons(
 
     selisih = budget_m2 - row["Total_Biaya_m2"]
     if selisih > 0:
-        pros.append(f"Lebih hemat Rp{int(selisih):,}/m² dari budget.")
+        pros.append(f"Lebih hemat {rupiah(selisih)}/m² dari budget.")
     elif selisih == 0:
         pros.append("Harga tepat sesuai budget.")
     else:
-        cons.append(f"Melebihi budget Rp{int(abs(selisih)):,}/m² (masih dalam toleransi).")
+        cons.append(f"Melebihi budget {rupiah(abs(selisih))}/m² (masih dalam toleransi).")
 
     awet = int(row["D"])
     kata_awet = "Sangat awet" if awet >= 9 else "Awet"

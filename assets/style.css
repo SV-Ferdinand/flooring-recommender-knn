@@ -11,6 +11,10 @@ h2 { margin-top: 2.5rem; }
 .st-key-page [role="radiogroup"] { flex-wrap: wrap; gap: 1.5rem; border-bottom: 1px solid #cfc6b6; width: 100%; }
 .st-key-page label { margin: 0; padding: .6rem 0; border-bottom: 3px solid transparent; }
 .st-key-page label:has(input:checked) { border-color: #2F4B3C; }
-.st-key-page label > div:first-child { display: none; }
+.st-key-page [data-testid="stRadioOption"] > div > div:first-child { display: none; }
+.st-key-page [data-testid="stRadioOption"][data-focus-visible] {
+    outline: 2px solid #2F4B3C;
+    outline-offset: 2px;
+}
 @media (max-width: 640px) { .block-container { padding: 3rem 1rem; } .st-key-page [role="radiogroup"] { gap: 1rem; } }
 [data-testid="stImage"], [data-testid="stImage"] img { width: 100% !important; max-width: 100% !important; }
