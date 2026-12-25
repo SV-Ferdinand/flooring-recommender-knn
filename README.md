@@ -19,13 +19,12 @@ Projek ini menggabungkan **Rule-Based Hard Filter** (aturan kelayakan fisik & ar
 - **2 Mode Prioritas Rekomendasi:**
   - **Paling pas budget:** Mencari material yang paling dekat dengan budget pilihan pengguna.
   - **Paling hemat (*best value*):** Menggeser titik *query* harga ke kandidat termurah yang tetap lolos syarat ruangan & durabilitas.
-- **Transparansi Biaya & Kalkulator RAB:** Memecah **Total Biaya/m²** menjadi `Harga Material + Biaya Jasa + Biaya Perekat`, lalu otomatis menghitung estimasi total biaya sesuai **luas ruangan (m²)**.
-- **Pros & Cons + Panduan Skor:** Menampilkan kelebihan, kekurangan teknis bawaan kategori, serta panduan arti skor `WR, M, D, SR, TR` (skala 1–10).
-- **Visualisasi Interaktif (Plotly):**
-  - *Stacked Bar Chart* perbandingan rincian biaya (vs garis budget).
-  - *Radar Chart* perbandingan 5 skor fisik.
-  - *Scatter Plot* peta ruang fitur KNN (`Total_Biaya_m2` vs `M`) lengkap dengan titik *query* dan batas toleransi.
-- **Katalog 26 Material yang Bisa Dicari:** Tabel lengkap dengan fitur pencarian nama material.
+- **Estimasi biaya:** total per m² (material + jasa + perekat) dikalikan luas ruangan.
+- **Jelajahi:** katalog 26 material dengan pencarian nama, saringan kategori, dan skor WR, D, M.
+- **Bandingkan:** hingga 3 material, tabel skor dan radar chart.
+- **Rencana:** beberapa ruangan, validasi aturan ruangan, konfirmasi sebelum mengganti material, rincian biaya.
+- **Peta KNN:** scatter biaya vs `M` dengan garis target harga.
+- **Kelebihan, kekurangan, dan panduan skor** untuk `WR, M, D, SR, TR`.
 
 ---
 
@@ -39,8 +38,8 @@ flowchart TD
     D -- "0 kandidat" --> E["Tampilkan saran naikkan budget / turunkan durabilitas"]
     D -- "Ada kandidat" --> F["StandardScaler.transform() (fit pada seluruh 26 data)"]
     F --> G["Feature Weighting: kalikan √[w_harga, 1.0]"]
-    G --> H["Weighted KNN (Euclidean) → Ambil Top-3 terdekat"]
-    H --> I[/"Tampilkan Kartu Rekomendasi, RAB Ruangan, Pros/Cons & Grafik"/]
+    G --> H["Weighted KNN (Euclidean) → Urutkan semua kandidat dari yang terdekat"]
+    H --> I[/"Tampilkan Kartu Rekomendasi, Estimasi Biaya, Pros/Cons"/]
     I --> J(["Selesai"])
 ```
 
@@ -88,7 +87,9 @@ flooring-recommender-knn/
 ├── data/
 │   └── materials.csv        # Dataset 26 varian material lantai
 ├── src/
+│   ├── formatting.py        # Format Rupiah
 │   └── recommender.py       # Engine AI (loader, scaler, hard filter, weighted KNN, pros/cons)
+├── tests/                   # Baseline rekomendasi & tes
 ├── app.py                   # Antarmuka web Streamlit + visualisasi Plotly
 ├── requirements.txt         # Daftar dependensi Python
 └── README.md
@@ -117,15 +118,18 @@ pip install -r requirements.txt
 streamlit run app.py
 ```
 
+Tes: `python -m unittest discover -s tests -t .`
+
 Aplikasi akan terbuka otomatis di `http://localhost:8501`.
 
 ---
 
 ## 📌 Catatan Data & Keterbatasan
 
-- **Estimasi harga:** Angka `Harga_Material`, `Biaya_Jasa`, dan `Biaya_Perekat` pada `materials.csv` dikonversi dari rentang referensi ke nilai tengah (*midpoint*) untuk kebutuhan prototipe. Untuk rentang bertanda `+` (mis. `Rp400k–1.2jt+`), batas atas menggunakan angka tercetak; rentang asli tetap ditampilkan pada kolom `Range_Harga_Ref`.
+- **Estimasi harga:** `Harga_Material` adalah nilai tengah `Range_Harga_Ref` (untuk rentang bertanda `+`, angka tercetak). Sumber `Biaya_Jasa` dan `Biaya_Perekat` tidak terdokumentasi; perlakukan sebagai estimasi aplikasi.
+- **Tahun dan wilayah harga:** tidak terdokumentasi.
 - **Skor fisik (1–10):** Merupakan kurasi internal tim berdasarkan literatur dan karakteristik umum material (bukan hasil uji laboratorium).
-- **Gambar tekstur:** Diambil dari pustaka tekstur bebas lisensi (*CC0*: Poly Haven, ambientCG) serta Wikimedia Commons sebagai ilustrasi representatif (bukan foto merek produk tertentu).
+- **Gambar tekstur:** ilustrasi representatif (Poly Haven, ambientCG, Wikimedia Commons), bukan foto produk. Kredit dan lisensi per berkas belum dicatat.
 - **Evaluasi model:** Karena model bekerja sebagai pencari kemiripan pada katalog (*similarity search*) tanpa label riwayat pilihan pengguna nyata, metrik klasifikasi seperti *Accuracy* atau *F1-Score* tidak digunakan.
 - **Keterbatasan Euclidean simetris:** Pada mode *Paling pas budget*, selisih lebih murah dan lebih mahal dianggap sama jaraknya. Keterbatasan ini diatasi dengan batas toleransi *overbudget* yang dapat diatur serta opsi mode *Paling hemat*.
 

@@ -18,3 +18,14 @@ h2 { margin-top: 2.5rem; }
 }
 @media (max-width: 640px) { .block-container { padding: 3rem 1rem; } .st-key-page [role="radiogroup"] { gap: 1rem; } }
 [data-testid="stImage"], [data-testid="stImage"] img { width: 100% !important; max-width: 100% !important; }
+
+[class*="st-key-card_"] { background: #fff; border-color: #E5E1D8 !important; border-radius: 10px; }
+.cmp { overflow-x: auto; }
+.cmp table { width: 100%; border-collapse: collapse; background: #fff; }
+.cmp th, .cmp td { padding: .55rem .5rem; border: 1px solid #E5E1D8; text-align: left; font-size: .95rem; }
+.cmp td.best { background: #E8EFE9; font-weight: 600; }
+@media (max-width: 640px) {
+    .st-key-page [role="radiogroup"] { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0 .5rem; }
+    [data-testid="stImage"] img { aspect-ratio: 16/9; }
+    .cmp th, .cmp td { padding: .4rem .3rem; font-size: .8rem; }
+}
