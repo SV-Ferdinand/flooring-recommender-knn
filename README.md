@@ -43,6 +43,12 @@ flowchart TD
     I --> J(["Selesai"])
 ```
 
+### Membaca Jarak dan Urutan
+
+- Peringkat mengikuti jarak Euclidean dari yang terkecil.
+- Jarak bukan skor kualitas, persentase kecocokan, atau tingkat keyakinan. Nilainya bergantung pada target harga dan bobot.
+- Angka yang tampil dibulatkan 3 desimal. Aplikasi tidak punya aturan pemecah seri; jika jarak benar-benar sama, urutannya mengikuti hasil scikit-learn.
+
 ### Kenapa Pakai `√w` (Akar Kuadrat) untuk Bobot?
 
 Di sistem ini, KNN digunakan sebagai ***content-based similarity search*** (bukan klasifikasi *supervised*) pada 2 fitur: `Total_Biaya_m2` dan `M` (kemudahan perawatan, dengan target ideal `10`).

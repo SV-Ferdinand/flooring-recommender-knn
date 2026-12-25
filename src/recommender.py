@@ -96,33 +96,30 @@ def build_pros_cons(
         cons.append(f"Melebihi budget {rupiah(abs(selisih))}/m² (masih dalam toleransi).")
 
     awet = int(row["D"])
-    kata_awet = "Sangat awet" if awet >= 9 else "Awet"
-    if awet > min_durabilitas:
-        pros.append(f"{kata_awet} (D={awet}), melebihi minimum ({min_durabilitas}).")
-    else:
-        pros.append(f"{kata_awet} (D={awet}), memenuhi minimum ({min_durabilitas}).")
+    posisi = "melebihi" if awet > min_durabilitas else "memenuhi"
+    pros.append(f"Skor durabilitas D={awet}, {posisi} minimum ({min_durabilitas}).")
 
     rawat = int(row["M"])
     if rawat >= 8:
-        pros.append(f"Perawatan harian mudah (M={rawat}).")
+        pros.append(f"Skor kemudahan perawatan (M={rawat}).")
     elif rawat <= 5:
-        cons.append(f"Perawatan ekstra/berkala (M={rawat}, mis. sealing/coating).")
+        cons.append(f"Skor kemudahan perawatan relatif rendah (M={rawat}).")
 
     kategori = row["Kategori"]
-    if kategori in ["Synthetic", "Resin", "Resilient"]:
-        cons.append("Material sintetis/resin rawan pudar bila terkena UV langsung.")
-        if row["Nama_Material"] == "Epoxy Flooring" and ruangan == "Teras":
-            cons.append("Untuk outdoor wajib pakai sistem epoxy tahan UV.")
+    catatan = []
+    if row["Nama_Material"] == "Epoxy Flooring" and ruangan == "Teras":
+        cons.append("Menurut dataset (belum diverifikasi): outdoor hanya untuk sistem tahan cuaca/UV.")
     elif kategori == "Ceramic & Tile":
-        cons.append("Sambungan nat perlu dibersihkan rutin agar tidak menghitam.")
+        catatan.append("sambungan nat perlu dibersihkan rutin agar tidak menghitam.")
         if ruangan in ["Kamar Utama", "Ruang Tamu"]:
-            cons.append("Permukaan cenderung terasa dingin di telapak kaki.")
+            catatan.append("permukaan cenderung terasa dingin di telapak kaki.")
     elif kategori == "Natural Stone":
-        cons.append("Batu alam berpori/berat: perhatikan sealer dan kesiapan tukang.")
+        catatan.append("batu alam berpori/berat: perhatikan sealer dan kesiapan tukang.")
     elif kategori in ["Wood", "Bio-based"]:
-        cons.append("Sensitif terhadap kelembapan, genangan air, dan rayap.")
+        catatan.append("sensitif terhadap kelembapan dan genangan air.")
     elif kategori in ["Cement", "Composite"]:
-        cons.append("Rawan retak rambut/debu bila substrat atau coating kurang optimal.")
+        catatan.append("rawan retak rambut/debu bila substrat atau coating kurang optimal.")
+    cons.extend(f"Catatan umum kategori (belum terverifikasi): {teks}" for teks in catatan)
 
     return pros, cons
 

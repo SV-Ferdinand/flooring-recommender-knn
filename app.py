@@ -229,7 +229,7 @@ def result_card(i, row, room):
             st.write(f"Jarak Euclidean: {row['Jarak_Euclidean']:.3f} (makin kecil makin dekat ke target)")
             good, bad = st.columns(2)
             good.markdown("**Kelebihan**\n" + "".join(f"\n- {p}" for p in row["Pros"]))
-            bad.markdown("**Kekurangan**\n" + "".join(f"\n- {c}" for c in row["Cons"]))
+            bad.markdown("**Kekurangan**\n" + "".join(f"\n- {c}" for c in row["Cons"] or ["Tidak ada catatan."]))
 
 
 def picker_page():
@@ -280,6 +280,9 @@ def picker_page():
         for i, row in shown.iterrows():
             result_card(i, row, room)
 
+        with st.expander("Cara membaca jarak dan urutan"):
+            st.write(DISTANCE_NOTE)
+
         with st.expander("Peta KNN"):
             fig = px.scatter(df, x="Total_Biaya_m2", y="M", hover_name="Nama_Material",
                              color_discrete_sequence=["#A4553A"],
@@ -304,6 +307,15 @@ def texture(slot, name):
     image = find_local_image(name)
     if image:
         slot.image(str(image))
+
+
+DISTANCE_NOTE = (
+    "Peringkat mengikuti jarak Euclidean dari yang terkecil. Jarak dihitung dari harga dan M yang sudah "
+    "distandardisasi; ini bukan skor kualitas, persentase kecocokan, atau tingkat keyakinan. Nilainya "
+    "bergantung pada target harga dan bobot, jadi jangan bandingkan antar pengaturan yang berbeda. "
+    "Angka tampil dibulatkan 3 desimal. Jika dua jarak benar-benar sama, aplikasi tidak punya aturan "
+    "pemecah seri: urutannya mengikuti hasil scikit-learn dan tidak berarti yang satu lebih baik."
+)
 
 
 def cost_line(row):
@@ -357,7 +369,7 @@ def home_page():
     visual.caption("Tekstur representatif: parket")
     st.header("Cara kerjanya")
     steps = [("1. Jelajahi", "Lihat material beserta harga dan skornya."),
-             ("2. Dapatkan rekomendasi", "Isi ruangan, budget, dan durabilitas. KNN mengurutkan pilihan."),
+             ("2. Dapatkan rekomendasi", "Isi ruangan, budget, dan durabilitas untuk menyaring. KNN mengurutkan menurut harga dan perawatan."),
              ("3. Bandingkan", "Sandingkan hingga tiga material.")]
     for col, (title, body) in zip(st.columns(3), steps):
         col.subheader(title)
@@ -365,7 +377,8 @@ def home_page():
     st.header("Pilihan dari katalog")
     grid(df[df["Nama_Material"].isin(["Porcelain Tile", "SPC Flooring", "Granite"])], "home")
     st.header("Mulai dari budgetmu")
-    st.write("Rekomendasi disaring menurut kebutuhan ruangan, lalu diurutkan dari budget dan kemudahan perawatan.")
+    st.write("Rekomendasi disaring menurut ruangan, durabilitas, dan budget, lalu diurutkan menurut kedekatan harga "
+             "ke target (budget atau kandidat termurah) dan skor perawatan.")
     st.button("Mulai rekomendasi", type="primary", on_click=go_to, args=("Rekomendasi",))
 
 
@@ -444,11 +457,14 @@ KNN di sini mencari kemiripan, bukan klasifikasi, sehingga tidak ada angka akura
     st.markdown(f"| Ruangan | Aturan |\n|---|---|\n{rules}")
     st.markdown("""- **Saringan:** aturan ruangan, durabilitas minimal (awal 8), dan budget ditambah toleransi (awal 10%).
 - **Peringkat:** hanya total biaya per m² dan M. Bobot awal harga : perawatan adalah 3 : 1. D, WR, SR, dan TR tidak menentukan urutan.""")
+    st.subheader("Cara membaca jarak dan urutan")
+    st.write(DISTANCE_NOTE)
     st.subheader("Data dan keterbatasan")
     st.markdown("""- Harga material adalah nilai tengah rentang referensi di dataset.
 - Biaya jasa dan perekat adalah estimasi aplikasi; sumbernya tidak terdokumentasi.
 - Tahun data harga dan wilayah pasar tidak terdokumentasi.
-- Skor 1–10 adalah kurasi internal tim, bukan hasil uji laboratorium.""")
+- Skor 1–10 adalah kurasi internal tim, bukan hasil uji laboratorium.
+- Deskripsi material dan catatan umum kategori belum diverifikasi dengan referensi.""")
     show_guide()
 
 
