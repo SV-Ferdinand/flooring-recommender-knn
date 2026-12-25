@@ -60,6 +60,14 @@ def add_room():
 
 def remove_room(room_id):
     st.session_state.rooms = [r for r in st.session_state.rooms if r["id"] != room_id]
+    st.session_state.pop("confirm_delete", None)
+
+
+def ask_remove(room):
+    if room["pick"]:
+        st.session_state.confirm_delete = room["id"]
+    else:
+        remove_room(room["id"])
 
 
 def choose(room, item):
@@ -68,7 +76,7 @@ def choose(room, item):
 
 
 @st.dialog("Tambah ke Rencana")
-def plan_dialog(name, room_id=None):
+def plan_dialog(name, room_id, opening):
     row = df.set_index("Nama_Material").loc[name]
     st.markdown(f"**{name}** · {rupiah(row['Total_Biaya_m2'])} /m²")
     if not state.rooms:
@@ -82,7 +90,7 @@ def plan_dialog(name, room_id=None):
               for n, r in enumerate(state.rooms, 1)}
     ids = list(rooms)
     rid = st.selectbox("Ruangan tujuan", ids, index=ids.index(room_id) if room_id in ids else None,
-                       format_func=labels.get, placeholder="Pilih ruangan", key=f"dest_{name}")
+                       format_func=labels.get, placeholder="Pilih ruangan", key=f"dest_{opening}")
     if rid is None:
         return
     room = rooms[rid]
@@ -99,10 +107,15 @@ def plan_dialog(name, room_id=None):
         if row["Total_Biaya_m2"] > state.budget:
             st.warning(f"Catatan: {rupiah(row['Total_Biaya_m2'] - state.budget)} /m² di atas budget.")
         if old:
-            confirmed = st.checkbox(f"Ya, ganti {old} dengan {name}", key=f"ok_{rid}_{name}")
+            confirmed = st.checkbox(f"Ya, ganti {old} dengan {name}", key=f"ok_{opening}_{rid}")
     if st.button("Simpan ke rencana", type="primary", disabled=bool(reasons) or old == name or not confirmed):
         choose(room, {"name": name, "price": float(row["Total_Biaya_m2"])})
         st.rerun()
+
+
+def open_plan_dialog(name, room_id=None):
+    state.opening = state.get("opening", 0) + 1
+    plan_dialog(name, room_id, state.opening)
 
 
 def go_to_next(page):
@@ -134,9 +147,9 @@ for key, default in {
 
 def cost_breakdown(row, area):
     """Parts of a room total; the last part absorbs rounding so they always add up."""
-    total = int(row["Total_Biaya_m2"] * area)
-    material = int(row["Harga_Material"] * area)
-    service = int(row["Biaya_Jasa"] * area)
+    total = round(row["Total_Biaya_m2"] * area)
+    material = round(row["Harga_Material"] * area)
+    service = round(row["Biaya_Jasa"] * area)
     return material, service, total - material - service
 
 
@@ -160,10 +173,16 @@ def room_card(room):
                              f"{pick['price'] / state.budget:.0%} dari budget{note}")
         else:
             st.caption("Belum ada material")
+        if state.get("confirm_delete") == rid:
+            st.warning(f"Hapus {room['func']} beserta pilihan {pick['name']}?")
+            x, y = st.columns(2)
+            x.button("Ya, hapus", key=f"yes{rid}", type="primary", on_click=remove_room, args=(rid,))
+            y.button("Batal", key=f"keep{rid}", on_click=state.pop, args=("confirm_delete", None))
+            return
         x, y = st.columns(2)
         x.button("Ganti material" if pick else "+ Pilih material", key=f"pick{rid}",
                  type="secondary" if pick else "primary", on_click=go_to, args=("Rekomendasi", rid))
-        y.button("Hapus ruangan", key=f"del{rid}", type="tertiary", on_click=remove_room, args=(rid,))
+        y.button("Hapus ruangan", key=f"del{rid}", type="tertiary", on_click=ask_remove, args=(room,))
 
 
 def plan_page():
@@ -199,7 +218,7 @@ def result_card(i, row, room):
         x, y = info.columns(2)
         if x.button("Tambah ke Rencana", key=f"add_{name}", type="primary" if i == 0 else "secondary"):
             if room["pick"] and room["pick"]["name"] != name or check_room(row, room["func"]):
-                plan_dialog(name, room["id"])
+                open_plan_dialog(name, room["id"])
             else:
                 choose(room, {"name": name, "price": float(row["Total_Biaya_m2"])})
                 go_to_next("Rencana")
@@ -323,7 +342,7 @@ def material_card(slot, row, key):
             st.write(" · ".join(f"{c} {row[c]:g}" for c in SCORES))
             st.write(row["Indoor_Outdoor"])
         if st.button("Tambah ke Rencana", key=f"plan_{key}", type="primary"):
-            plan_dialog(name)
+            open_plan_dialog(name)
         compare_button(st, name, f"cmp_{key}")
 
 
@@ -395,7 +414,7 @@ def compare_page():
         col.caption(cost_line(row))
         col.caption(row["Deskripsi"])
         if col.button("Tambah ke Rencana", key=f"cmpplan_{n}"):
-            plan_dialog(name)
+            open_plan_dialog(name)
     compare_table(rows)
     st.caption("✓ skor tertinggi atau estimasi harga terendah di antara pilihanmu.")
     codes = list(SCORES) + list(SCORES)[:1]
@@ -442,6 +461,8 @@ PAGES = {"Beranda": home_page, "Jelajahi": catalog_page, "Rekomendasi": picker_p
          "Bandingkan": compare_page, "Rencana": plan_page, "Tentang": about_page}
 counts = {"Bandingkan": len(state.compare), "Rencana": sum(bool(r["pick"]) for r in state.rooms)}
 st.radio("Menu", list(PAGES), key="page", format_func=lambda p: f"{p} ({counts[p]})" if counts.get(p) else p, horizontal=True, label_visibility="collapsed")
+if state.page != "Rencana":
+    state.pop("confirm_delete", None)
 PAGES[state.page]()
 st.caption("Harga material memakai nilai tengah rentang referensi; jasa dan perekat adalah estimasi aplikasi. "
            "Skor 1–10 adalah kurasi internal tim.")
