@@ -1,11 +1,11 @@
 from pathlib import Path
 
-import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
 
+from src.caching import cached_recommend, knn_map
 from src.formatting import rupiah
-from src.recommender import ROOM_RULES, check_room, fit_scaler, load_catalog, recommend
+from src.recommender import ROOM_RULES, check_room, fit_scaler, load_catalog
 
 ASSETS_DIR = Path(__file__).resolve().parent / "assets" / "images"
 COLORS = ["#2F4B3C", "#A4553A", "#4F6D8C"]
@@ -28,7 +28,7 @@ M_LEVELS = [
 ]
 
 st.set_page_config(page_title="Lantai per meter: rekomendasi material", page_icon="🧱", layout="wide")
-st.markdown(f"<style>{(ASSETS_DIR.parent / 'style.css').read_text()}</style>", unsafe_allow_html=True)
+st.markdown(f"<style>{(ASSETS_DIR.parent / "style.css").read_text()}</style>", unsafe_allow_html=True)
 
 
 @st.cache_data
@@ -258,8 +258,8 @@ def picker_page():
                    f"**Mengurutkan:** kedekatan harga ke {target} dan M ke 10, bobot {state.weight:g} : 1. "
                    "D dan WR tidak menentukan peringkat.")
 
-    recs, meta = recommend(
-        df=df, scaler=scaler, budget_m2=state.budget, ruangan=room["func"],
+    recs, meta = cached_recommend(
+        df, scaler, budget_m2=state.budget, ruangan=room["func"],
         min_durabilitas=state.min_d, luas_m2=room["area"],
         toleransi_persen=state.tolerance / 100, weight_harga=state.weight,
         mode="best_value" if state.priority == "Paling hemat" else "budget_match",
@@ -284,11 +284,7 @@ def picker_page():
             st.write(DISTANCE_NOTE)
 
         with st.expander("Peta KNN"):
-            fig = px.scatter(df, x="Total_Biaya_m2", y="M", hover_name="Nama_Material",
-                             color_discrete_sequence=["#A4553A"],
-                             labels={"Total_Biaya_m2": "Biaya per m²", "M": "Perawatan"})
-            fig.add_vline(x=meta["target_harga"], line_dash="dash", annotation_text="Target")
-            st.plotly_chart(fig)
+            st.plotly_chart(knn_map(df, meta["target_harga"]))
 
 
 def show_guide():
